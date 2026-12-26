@@ -4,6 +4,9 @@ Give it a reference document and an AI answer. It returns a verdict for every cl
 
 Python 3.9+, standard library only. No install, no API key.
 
+**Live demo:** https://codeanuj2528.github.io/grounded-or-not/ (`index.html` runs the same
+`claim_checker.py` in your browser with Pyodide; your text is not sent to a server)
+
 ## Run it
 
 ```bash

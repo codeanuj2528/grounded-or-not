@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grounded or not</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; color: #1c2430; background: #f7f8fa; max-width: 760px; margin: 0 auto; padding: 32px 16px; }
+  h1 { margin: 0; }
+  label { display: block; font-weight: 600; margin: 16px 0 4px; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid #b6bec9; border-radius: 6px; }
+  button { font: inherit; padding: 8px 14px; margin: 12px 6px 0 0; border: 1px solid #b6bec9; border-radius: 6px; background: #fff; cursor: pointer; }
+  #check { background: #1f4e8c; border-color: #1f4e8c; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .result { background: #fff; border: 1px solid #d9dee5; border-radius: 6px; padding: 12px 14px; margin-top: 12px; overflow-wrap: anywhere; }
+  .result p { margin: 4px 0; }
+  .verdict { font-weight: 700; }
+  .SUPPORTED { color: #17693a; } .PARTIALLY_SUPPORTED { color: #8a5300; }
+  .UNSUPPORTED { color: #55606e; } .CONTRADICTED { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>Grounded or not</h1>
+<p>Checks which claims in an AI answer the reference document supports.
+  <a href="https://github.com/codeanuj2528/grounded-or-not">Code and known limits</a></p>
+
+<label for="reference">Reference document</label>
+<textarea id="reference" rows="6"></textarea>
+<label for="answer">AI answer</label>
+<textarea id="answer" rows="4"></textarea>
+
+<button id="check" disabled>Check answer</button>
+<button data-example="1_supported">Supported example</button>
+<button data-example="2_unsupported">Unsupported example</button>
+<button data-example="3_in_between">In-between example</button>
+
+<p id="status" role="status">Loading Python, this takes a few seconds…</p>
+<div id="results"></div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
+<script>
+// This page only handles input and output. All the checking is in claim_checker.py.
+const $ = (id) => document.getElementById(id);
+let python;
+
+async function getFile(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.text();
+}
+
+function addLine(card, text, className = "") {
+  const line = document.createElement("p");
+  line.textContent = text;
+  line.className = className;
+  card.append(line);
+}
+
+function check() {
+  $("results").replaceChildren();
+  if (!$("reference").value.trim() || !$("answer").value.trim()) {
+    $("status").textContent = "Fill in both the reference and the answer.";
+    return;
+  }
+  python.globals.set("reference", $("reference").value);
+  python.globals.set("answer", $("answer").value);
+  const results = JSON.parse(python.runPython(
+    "json.dumps([asdict(r) for r in claim_checker.check_answer(reference, answer)])"
+  ));
+  $("status").textContent = `Claims checked: ${results.length}`;
+  for (const item of results) {
+    const card = document.createElement("div");
+    card.className = "result";
+    addLine(card, item.verdict.replace("_", " "), `verdict ${item.verdict}`);
+    addLine(card, item.claim);
+    addLine(card, `Evidence: ${item.evidence || "none"}`);
+    addLine(card, `Reason: ${item.reason} (score ${item.score.toFixed(2)})`);
+    $("results").append(card);
+  }
+}
+
+async function loadExample(name) {
+  try {
+    const example = JSON.parse(await getFile(`examples/${name}.json`));
+    $("reference").value = example.reference;
+    $("answer").value = example.answer;
+    if (python) check();
+  } catch (error) {
+    $("status").textContent = `Could not load the example: ${error.message}`;
+  }
+}
+
+async function start() {
+  try {
+    const runtime = await loadPyodide();
+    runtime.FS.writeFile("claim_checker.py", await getFile("claim_checker.py"));
+    runtime.runPython("import sys; sys.path.insert(0, '.'); import json, claim_checker; from dataclasses import asdict");
+    python = runtime;
+    $("check").disabled = false;
+    $("status").textContent = "Ready.";
+  } catch (error) {
+    $("status").textContent = `Could not load Python: ${error.message}`;
+  }
+}
+
+$("check").addEventListener("click", check);
+document.querySelectorAll("[data-example]").forEach((button) =>
+  button.addEventListener("click", () => loadExample(button.dataset.example)));
+loadExample("1_supported");
+start();
+</script>
+</body>
+</html>
