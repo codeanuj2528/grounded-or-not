@@ -1,0 +1,7 @@
+{
+  "reference": "Customers can return unused items within 30 days of delivery for a full refund. Refunds are paid to the original payment method in 5 business days. Return shipping costs $4.99 unless the item arrived damaged. Gift cards cannot be refunded. Support is available by email from Monday to Friday.",
+  "answer": "Support is available by email and live chat around the clock.",
+  "expected": [
+    "PARTIALLY_SUPPORTED"
+  ]
+}
